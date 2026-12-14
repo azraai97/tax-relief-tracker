@@ -1,0 +1,14 @@
+{
+  "name": "Tax Relief Tracker",
+  "short_name": "Tax Relief",
+  "description": "Track Malaysian income tax reliefs and receipts on your phone.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f1ea",
+  "theme_color": "#f6f1ea",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

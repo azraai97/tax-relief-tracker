@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tax Relief">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f1ea">
+<title>Tax relief tracker</title>
+<style>
+/* VOICE: friendly personal finance app, calm and exact, phone first
+   IDEA: a receipt wallet: a refund card on top, then one row per relief with a fill bar, like a budgeting app
+   PICTURE: the green estimated-refund card and the list of relief bars are the picture
+   COLOUR and TYPE: warm off-white ground, white cards, mint refund card with green figure, crimson bars, pink receipt banner; Inter, Inter Tight for big figures
+   LAYOUT: one phone-width column; refund card, receipt banner, spending list, automatic reliefs; tap a row for its detail page */
+:root{color-scheme:light dark;--bg:light-dark(#f6f1ea,#17120f);--card:light-dark(#fffdfa,#221b17);--ink:light-dark(#2a211c,#f4ede6);--mut:light-dark(#7c6f66,#b5a89e);--line:light-dark(#ece4da,#3a302a);--mint:light-dark(#e2f0e7,#16301f);--mintl:light-dark(#cfe5d7,#24452f);--green:light-dark(#1d7f53,#5fd39b);--pink:light-dark(#f8e3e6,#3a1f25);--bar:light-dark(#b8475f,#ec7f95);--track:light-dark(#efe5da,#3a302a);--tile:light-dark(#f3ebe1,#2e2520);--red:light-dark(#c2414f,#f08a95);--amber:#e9a23b;--in:light-dark(#fff,#1b1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.wrap{max-width:620px;margin:0 auto;padding:18px max(4vw,14px) 48px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font:700 22px/1.2 Inter,sans-serif;margin:0}
+.yr{color:var(--mut);font-size:13px}
+h2{font:700 19px/1.25 Inter,sans-serif;margin:24px 0 10px}
+h3{font:600 16px/1.3 Inter,sans-serif;margin:0}
+nav{display:flex;gap:6px;margin:14px 0 4px;overflow-x:auto}
+nav a{flex:none;color:var(--mut);text-decoration:none;padding:9px 16px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:500;font-size:15px;min-height:40px}
+nav a[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hero{background:var(--mint);border-radius:22px;padding:18px 20px;margin-top:14px}
+.hero .lbl{font-weight:600;font-size:15px;display:flex;justify-content:space-between}
+.big{font:700 clamp(40px,11vw,54px)/1.05 "Inter Tight",Inter,sans-serif;color:var(--green);margin:4px 0 2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.big.pay{color:var(--red)}
+.hsub{color:var(--mut);font-size:13px;margin:0}
+.hrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--mintl);margin-top:14px;padding-top:12px}
+.hrow span{display:block;color:var(--mut);font-size:13px}
+.hrow b{font:700 22px/1.2 Inter,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.banner{display:flex;align-items:center;gap:12px;background:var(--pink);border-radius:18px;padding:12px 12px 12px 16px;margin-top:12px}
+.banner b{flex:1;font-weight:600}
+.pill{background:var(--bar);color:#fff;border:0;border-radius:999px;padding:8px 16px;font:600 14px Inter,sans-serif;min-height:40px;cursor:pointer}
+.sec{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--mut);margin:26px 0 2px;text-transform:uppercase}
+.secn{color:var(--mut);font-size:13px;margin:0 0 10px}
+.list{background:var(--card);border-radius:18px;padding:4px 14px;border:1px solid var(--line)}
+.rowi{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;cursor:pointer}
+.rowi:last-child{border-bottom:0}
+.tile{width:40px;height:40px;border-radius:12px;background:var(--tile);display:grid;place-items:center;color:var(--bar)}
+.tile svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rn{font-weight:500}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--amber);margin-left:6px;vertical-align:middle}
+.ra{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.rr{color:var(--mut);font-size:13px;white-space:nowrap}
+.rr::after{content:" ›";font-size:17px}
+.meter{height:6px;background:var(--track);border-radius:99px;overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:var(--bar);border-radius:99px;transition:width .4s}
+.meter.lg{height:9px;margin:12px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.autos div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:9px 0}.autos div:last-child{border-bottom:0}
+.back{color:var(--mut);text-decoration:none;display:inline-flex;align-items:center;min-height:40px;font-weight:500}
+.dhead{display:flex;gap:14px;align-items:center;margin-top:6px}
+.dhead .tile{width:52px;height:52px;border-radius:16px}.dhead .tile svg{width:28px;height:28px}
+.damt{font:700 26px/1.2 Inter,sans-serif;margin-top:14px;font-variant-numeric:tabular-nums}
+.ok{color:var(--green)}.warn{color:var(--red)}
+details.wc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:4px 14px;margin:14px 0}
+details.wc summary{font-weight:700;font-size:17px;padding:12px 0;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details.wc summary::after{content:"⌃";transform:rotate(180deg);color:var(--mut)}details.wc[open] summary::after{transform:none}
+.y27{background:var(--tile);border-radius:14px;padding:10px 14px;margin:0 0 10px}.y27 li{margin:4px 0}.tag{display:inline-block;font-size:11px;font-weight:700;background:var(--amber);color:#3a2600;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+.yes,.no{border-radius:14px;padding:10px 14px;margin:0 0 10px}.yes{background:var(--mint)}.no{background:var(--pink)}
+.yes h4,.no h4{margin:0 0 4px;font-size:15px}.yes h4{color:var(--green)}.no h4{color:var(--red)}
+.yes ul,.no ul{margin:0;padding-left:18px;font-size:14px}.yes li::marker{color:var(--green)}.no li::marker{color:var(--red)}
+.subm{display:grid;gap:10px;margin-top:8px;font-size:13px;color:var(--mut)}
+.claim{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.claim:last-child{border-bottom:0}
+.claim .t{font-weight:500;overflow-wrap:anywhere}.claim .d{font-size:13px;color:var(--mut)}
+.claim .a{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.claim .a::after{content:" ›";color:var(--mut);font-weight:400}
+.tag{font-size:12px;margin-left:6px;white-space:nowrap}
+.hint{color:var(--mut);font-size:13px;margin:4px 0 0}
+.note{color:var(--mut);font-size:13px;margin:10px 0 0}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--bar);border-color:var(--bar);color:#fff}
+button.sm{min-height:38px;padding:6px 14px;font-size:14px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.rowi:focus-visible,.claim:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+button[disabled]{opacity:.5}
+label{display:block;margin:14px 0 4px;font-weight:600;font-size:15px}
+label.chk{display:flex;gap:10px;align-items:center;font-weight:400;margin:10px 0;min-height:32px}
+label.chk input{width:22px;height:22px;accent-color:var(--bar);flex:none}
+input,select,textarea{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--in);color:var(--ink);min-height:44px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.kid{display:grid;grid-template-columns:80px minmax(0,1fr) 100px;gap:8px;align-items:end;border-bottom:1px solid var(--line);padding:8px 0}
+.kid label{margin:0 0 4px;font-size:13px}.kid .rm{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:20px;width:min(560px,94vw);max-height:92vh;overflow:auto}
+dialog::backdrop{background:rgba(30,20,14,.45)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thumbs figure{margin:0;position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--tile);display:grid;place-items:center;font-size:12px;color:var(--mut);cursor:pointer}
+.thumbs img{width:100%;height:100%;object-fit:cover}
+.thumbs button{position:absolute;top:2px;right:2px;min-height:26px;padding:0 8px;font-size:12px}
+.viewer img{max-width:100%;border-radius:10px}
+.msg{color:var(--red);font-size:14px;min-height:1.2em;margin:8px 0 0}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+a{color:var(--bar)}
+ul.src{color:var(--mut);font-size:14px;padding-left:18px}
+.hide{display:none!important}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Tax relief tracker</h1><span class="yr">YA2026 · file in 2027</span></div>
+  <nav><a href="#reliefs" data-v="reliefs">Reliefs</a><a href="#profile" data-v="profile">Profile</a><a href="#backup" data-v="backup">Backup &amp; sources</a></nav>
+
+  <section id="v-reliefs">
+    <p class="note" id="loading">Loading your data…</p>
+    <div id="nopro" class="card hide"><h3>Start with your profile</h3><p class="hint">A few questions decide which reliefs you can claim.</p><p><button class="pri" data-act="goprofile">Fill in profile</button></p></div>
+    <div id="main" class="hide">
+      <div class="hero" data-act="goprofile-tax" title="Edit income and tax paid">
+        <div class="lbl"><span id="hl">Estimated refund</span><span class="yr">›</span></div>
+        <div class="big" id="hbig">–</div>
+        <p class="hsub" id="hsub"></p>
+        <div class="hrow"><div><span>Claimed</span><b id="hc">RM 0</b></div><div><span>Tax saved</span><b id="hs">–</b></div></div>
+      </div>
+      <div class="banner hide" id="rbanner"><span class="tile" style="background:transparent"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="M14.5 14.5 20 20"/></svg></span><b id="rbt"></b><button class="pill" data-act="snap">Snap now</button></div>
+      <div class="sec">Your spending</div>
+      <p class="secn">Keep receipts. Tap a relief to see what counts and what doesn't.</p>
+      <div class="list" id="cards"></div>
+      <div class="sec">Given automatically</div>
+      <p class="secn">No receipts needed. These come from your profile.</p>
+      <div class="list autos" id="autos"></div>
+      <p class="note" id="tline"></p>
+      <details class="wc"><summary>New from 2027 <span class="tag">Proposed</span></summary><div class="y27"><ul>
+        <li><b>Personal relief:</b> RM12,000, up from RM9,000.</li>
+        <li><b>AI subscriptions:</b> count under Lifestyle, within RM2,500.</li>
+        <li><b>Pets:</b> shelter adoption and vet vaccination, spaying or neutering, under Lifestyle.</li>
+        <li><b>Postnatal care:</b> up to RM3,000, within the RM10,000 health relief.</li>
+        <li><b>Breastfeeding equipment:</b> moves into the RM10,000 health relief.</li>
+        <li><b>Voluntary Lindung 24 or Lindung Kendiri:</b> new relief up to RM150.</li>
+        <li><b>Education:</b> any field; TVET up to RM3,000; children's tuition up to RM2,000.</li>
+        <li><b>Parents:</b> any home, day-care or residential care counts.</li>
+        <li><b>Sports shoes:</b> up to RM300, within RM1,000.</li>
+        <li><b>Domestic tourism:</b> extended to YA2027.</li>
+        <li><b>SSPN:</b> ends after YA2027.</li>
+        <li><b>Tax rates:</b> 1 point lower for middle incomes. Exact bands not yet published.</li>
+      </ul></div><p class="hint" style="margin:0 0 12px">Budget 2027 proposals, pending the Finance Bill. Your 2026 totals stay on current rules.</p></details>
+    </div>
+  </section>
+
+  <section id="v-detail" class="hide"></section>
+
+  <section id="v-profile" class="hide">
+    <form id="pf">
+      <h2>Income and tax paid</h2>
+      <label for="income">Yearly employment income (RM)</label>
+      <input id="income" type="number" inputmode="decimal" min="0" step="1" placeholder="e.g. 96000">
+      <p class="hint">Gross income from your EA form, plus any other income.</p>
+      <label for="pcb">Tax already deducted from salary in 2026, PCB (RM)</label>
+      <input id="pcb" type="number" inputmode="decimal" min="0" step="1" placeholder="e.g. 7200">
+      <p class="hint">Add up the PCB on your payslips, or use the total on your EA form. Used for the refund estimate.</p>
+      <label for="zakat">Zakat paid in 2026 (RM)</label>
+      <input id="zakat" type="number" inputmode="decimal" min="0" step="1" placeholder="0">
+      <p class="hint">Zakat reduces your tax ringgit for ringgit.</p>
+      <h2>You</h2>
+      <label class="chk"><input type="checkbox" id="disSelf"> I'm registered as a person with disability (OKU)</label>
+      <label class="chk"><input type="checkbox" id="female"> I'm a mother (for breastfeeding equipment relief)</label>
+      <label class="chk"><input type="checkbox" id="pensionable"> I'm a pensionable civil servant</label>
+      <h2>Family</h2>
+      <label for="marital">Marital status</label>
+      <select id="marital"><option value="single">Single</option><option value="married">Married</option><option value="divorced">Divorced</option></select>
+      <div id="mset">
+        <label class="chk"><input type="checkbox" id="spouseNoIncome"> My spouse has no income, or we're jointly assessed</label>
+        <label class="chk"><input type="checkbox" id="spouseDis"> My spouse is registered as disabled</label>
+      </div>
+      <div id="dset"><label class="chk"><input type="checkbox" id="alimony"> I pay alimony to a former wife</label></div>
+      <label class="chk"><input type="checkbox" id="parents"> I pay medical, dental or care costs for my parents or grandparents</label>
+      <label class="chk"><input type="checkbox" id="parentDis"> A parent is registered as disabled</label>
+      <h2>Children</h2>
+      <div id="kids"></div>
+      <p><button type="button" data-act="addkid">Add a child</button></p>
+      <p class="hint">Unmarried children only. If you and your spouse split a child's relief, set your share to 50%.</p>
+      <h2>Home</h2>
+      <label class="chk"><input type="checkbox" id="firstHome"> I'm paying interest on my first home, with the sale agreement signed in 2025 to 2027</label>
+      <div id="hset"><label for="homeBand">House price</label><select id="homeBand"><option value="500">RM500,000 or less</option><option value="750">RM500,001 to RM750,000</option></select></div>
+      <p style="margin-top:22px"><button class="pri" type="submit">Save profile</button> <span id="pmsg" class="ok"></span></p>
+    </form>
+  </section>
+
+  <section id="v-backup" class="hide">
+    <h2>Where your data lives</h2>
+    <p id="mode" class="hint"></p>
+    <div class="card">
+      <h3>Backup</h3>
+      <p class="hint">Download everything, receipts included, as one file. Keep it in Google Drive or email it to yourself. LHDN can ask for receipts for 7 years.</p>
+      <div class="row" style="margin-top:10px"><button class="pri" data-act="export">Download backup</button><button data-act="import">Restore from backup</button><button data-act="copy">Copy summary</button></div>
+      <input type="file" id="impf" accept=".json,application/json" class="hide">
+      <p class="msg" id="bmsg"></p>
+    </div>
+    <h2>Relief summary for e-Filing</h2>
+    <div class="card"><table id="stab"></table></div>
+    <h2>Sources</h2>
+    <p class="hint">Relief caps and tax rates for year of assessment 2026, checked on 11 December 2026 against:</p>
+    <ul class="src">
+      <li><a href="https://www.hasil.gov.my/wp-content/uploads/bi-tp1-form-2026-1.pdf">LHDN Form TP1 (2026)</a>, the official 2026 relief list for monthly tax deductions.</li>
+      <li><a href="https://www.hasil.gov.my/en/individual/individual-life-cycle/income-declaration/tax-reliefs/">LHDN tax reliefs page</a> (YA2025 table, used for the EPF and life insurance split).</li>
+      <li><a href="https://www.pwc.com/my/en/publications/mtb/personal-income-tax.html">PwC Malaysian Tax Booklet 2026/2027</a> for reliefs, tax rates and rebates.</li>
+      <li>Budget 2027 proposals, checked on 14 December 2026: <a href="https://www.malaymail.com/news/malaysia/2026/10/19/budget-2027-dont-miss-these-tax-reliefs-when-you-file-your-taxes-next-year/239245">Malay Mail, 19 Oct 2026</a> and <a href="https://www.pwc.com/my/budget">PwC Budget 2027</a>. Not law until the Finance Bill passes.</li>
+    </ul>
+    <h2>Worth knowing</h2>
+    <ul class="src">
+      <li>EPF: up to RM4,000 for mandatory plus voluntary contributions. Voluntary top-ups above that can use the RM3,000 shared with life insurance and takaful. Pensionable civil servants get one RM7,000 limit for both.</li>
+      <li>Caps are the same for everyone. Your tax bracket only changes how much each ringgit of relief saves you.</li>
+      <li>Only spending dated in 2026 counts. Entries outside 2026 are kept but left out of the totals.</li>
+      <li>The "what counts" lists summarise LHDN's guidance in plain words. Check LHDN's own guide for a case that isn't listed.</li>
+      <li>Not confirmed on LHDN's own YA2026 page, which wasn't published yet: the full-check-up and learning-disability sub-limits inside the RM10,000 medical relief (taken from the TP1 form and PwC), and the top tax bands above RM600,000 (from PwC).</li>
+      <li>Once-every-2-or-3-years rules (breastfeeding equipment, composting machine, grinder, CCTV) aren't tracked across years. Check them yourself.</li>
+      <li>The refund is an estimate for employment income only. It ignores other deductions and donations.</li>
+    </ul>
+  </section>
+</div>
+
+<dialog id="dlg">
+  <form id="cf" method="dialog">
+    <h2 style="margin-top:0" id="dlgt">Add spending</h2>
+    <label for="crid">Relief</label><select id="crid"></select>
+    <div id="subw"><label for="csub">Type</label><select id="csub"></select></div>
+    <p class="hint" id="chint"></p>
+    <label for="camt">Amount (RM)</label><input id="camt" type="number" inputmode="decimal" step="0.01" required>
+    <label for="cdate">Date paid</label><input id="cdate" type="date" required>
+    <label for="cdesc">What was it</label><input id="cdesc" type="text" maxlength="120" placeholder="e.g. Unifi 500Mbps, December">
+    <label>Receipts</label>
+    <div class="row"><button type="button" data-act="cam">Take photo</button><button type="button" data-act="pick">Choose file</button></div>
+    <p class="hint">Photos are shrunk to save space. PDFs are kept as they are.</p>
+    <input type="file" id="camf" accept="image/*" capture="environment" class="hide">
+    <input type="file" id="pickf" accept="image/*,application/pdf" multiple class="hide">
+    <div class="thumbs" id="thumbs"></div>
+    <p class="msg" id="cmsg"></p>
+    <div class="row" style="margin-top:16px;justify-content:space-between">
+      <button type="button" data-act="del" id="delb" class="hide">Delete</button>
+      <span class="row"><button type="button" data-act="close">Cancel</button><button class="pri" type="submit" id="saveb">Save</button></span>
+    </div>
+  </form>
+</dialog>
+<dialog id="vdlg" class="viewer"><div id="vbody"></div><p class="row" style="justify-content:flex-end"><button data-act="vclose">Close</button></p></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rm=n=>'RM '+Math.round(n).toLocaleString('en-MY');
+const rm2=n=>'RM '+Number(n).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const YEAR='2026';
+const today=()=>{const d=new Date();const s=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;return s.startsWith(YEAR)?s:YEAR+'-12-31'};
+const disAny=p=>p.disSelf||p.spouseDis||p.parentDis||p.kids.some(k=>k.dis);
+
+const RL=[
+ {id:'epf',n:'EPF contributions',cap:4000,ic:'Your share from the EA form or KWSP statement, plus voluntary top-ups.',subs:[{id:'mand',n:'Mandatory, from salary'},{id:'vol',n:'Voluntary top-up or self-deposit'}],when:p=>!p.pensionable},
+ {id:'life',n:'Life insurance, family takaful or extra voluntary EPF',cap:p=>p.pensionable?7000:3000,ic:'Policies on you, your spouse or children. Voluntary EPF above the RM4,000 EPF cap counts here.',subs:[{id:'ins',n:'Life insurance or family takaful'},{id:'volx',n:'Voluntary EPF (pensionable civil servant)'}]},
+ {id:'edumed',n:'Education and medical insurance',cap:4000,ic:'Premiums for you, your spouse or children.'},
+ {id:'prs',n:'Private retirement scheme and deferred annuity',cap:3000},
+ {id:'socso',n:'SOCSO and EIS contributions',cap:350,ic:'From your EA form or payslips.'},
+ {id:'med',n:'Medical expenses for you, spouse or child',cap:10000,subs:[{id:'serious',n:'Serious disease treatment'},{id:'fert',n:'Fertility treatment'},{id:'vacc',n:'Vaccination',cap:1000},{id:'dental',n:'Dental check-up or treatment',cap:1000},{id:'exam',n:'Full check-up, screening, self-test device, mental health',cap:1000},{id:'ld',n:'Learning disability assessment or intervention, child 18 or below',cap:10000}]},
+ {id:'parents',n:'Parents and grandparents: medical, dental and care',cap:8000,subs:[{id:'care',n:'Medical, dental, special needs or carer'},{id:'exam',n:'Full check-up, including vaccination',cap:1000}],when:p=>p.parents},
+ {id:'equip',n:'Support equipment for a disabled family member',cap:6000,ic:'For you, your spouse, child or parent with a disability.',when:disAny},
+ {id:'edu',n:'Education fees for yourself',cap:7000,ic:"Diploma or degree in listed fields, any Master's or PhD, and upskilling courses.",subs:[{id:'deg',n:"Course fees: listed fields, Master's or PhD"},{id:'up',n:'Upskilling or self-enhancement course',cap:2000}]},
+ {id:'lifestyle',n:'Lifestyle',cap:2500,ic:'For personal use, not business.',subs:[{id:'books',n:'Books, journals, newspapers'},{id:'device',n:'Computer, smartphone or tablet'},{id:'net',n:'Internet bill in your name'},{id:'course',n:'Skills or self-development course'}]},
+ {id:'sports',n:'Sports and fitness',cap:1000,ic:'For you, your spouse, children or parents.',subs:[{id:'gear',n:'Sports equipment'},{id:'venue',n:'Facility rental or entry fee'},{id:'comp',n:'Competition registration'},{id:'gym',n:'Gym membership or sports training'}]},
+ {id:'tour',n:'Domestic tourism entrance fees',cap:1000,ic:'Tourist attractions and cultural or arts programmes in Malaysia. For YA2026 only.'},
+ {id:'ev',n:'EV charging, composting, food waste grinder, CCTV',cap:2500,ic:'Household use. Some items can only be claimed once every 2 or 3 years.',subs:[{id:'ev',n:'EV charging equipment'},{id:'comp',n:'Food waste composting machine'},{id:'grind',n:'Food waste grinder'},{id:'cctv',n:'CCTV for your home'}]},
+ {id:'bf',n:'Breastfeeding equipment',cap:1000,ic:'For a child aged 2 or below. Once every 2 years.',when:p=>p.female&&p.kids.some(k=>+k.age<=2)},
+ {id:'cc',n:'Childcare, kindergarten or transit centre fees',cap:3000,ic:'Registered centre, child aged 12 or below. Only one parent claims.',when:p=>p.kids.some(k=>+k.age<=12)},
+ {id:'sspn',n:'SSPN net savings',cap:8000,ic:'2026 deposits minus 2026 withdrawals. Enter a withdrawal as a negative amount.',when:p=>p.kids.length>0,neg:true},
+ {id:'home',n:'First home loan interest',cap:p=>p.homeBand==='750'?5000:7000,ic:'Interest paid in 2026. Claimable for 3 years in a row.',when:p=>p.firstHome},
+ {id:'alim',n:'Alimony to a former wife',cap:4000,when:p=>p.marital==='divorced'&&p.alimony},
+];
+const capOf=(r,p)=>typeof r.cap==='function'?r.cap(p):r.cap;
+const BANDS=[[5000,0],[20000,.01],[35000,.03],[50000,.06],[70000,.11],[100000,.19],[400000,.25],[600000,.26],[1000000,.28],[Infinity,.30]];
+function grossTax(ci){let t=0,prev=0;for(const[top,r]of BANDS){if(ci>prev)t+=(Math.min(ci,top)-prev)*r;prev=top}return t}
+function netTax(ci){let t=grossTax(ci);if(ci<=35000)t-=400;t-=(+P.zakat||0);return Math.max(0,t)}
+function rate(ci){let prev=0;for(const[top,r]of BANDS){if(ci<=top)return r;prev=top}return .30}
+
+const blank=()=>({income:'',pcb:'',zakat:'',marital:'single',spouseNoIncome:false,spouseDis:false,alimony:false,disSelf:false,female:false,pensionable:false,parents:false,parentDis:false,firstHome:false,homeBand:'500',kids:[]});
+const NORCPT=['epf','socso'];
+const WC={
+ epf:{y:['Your mandatory contribution from salary, usually 11%','Voluntary top-ups, including i-Saraan and self-deposits'],n:["Your employer's share",'Voluntary top-ups above RM4,000 count under life insurance relief instead']},
+ life:{y:['Life insurance or family takaful on you, your spouse or children','Voluntary EPF above the RM4,000 EPF limit'],n:['Car, home or other general insurance','Medical or education policies, which go under education and medical insurance']},
+ edumed:{y:['Medical or health insurance for you, your spouse or children','Education insurance for your children'],n:['Life cover premiums, which go under life insurance']},
+ prs:{y:['Contributions to approved private retirement schemes','Deferred annuity premiums'],n:['Ordinary unit trusts or other investments']},
+ socso:{y:['Your SOCSO contributions','Your Employment Insurance System (EIS) contributions'],n:["Your employer's share"]},
+ med:{y:['Treatment of serious diseases such as cancer, kidney failure or heart disease','Fertility treatment','Vaccination, up to RM1,000','Dental check-up or treatment by a registered dentist, up to RM1,000','Full medical check-up, disease screening, self-test devices and mental health consultation, up to RM1,000 together','Assessment, early intervention or rehabilitation for a child 18 or below with a learning disability'],n:['Anything your employer or insurer paid back to you']},
+ parents:{y:['Medical treatment, special needs or carer costs for parents or grandparents','Dental treatment','Full check-up, including vaccination, up to RM1,000'],n:['Anything an insurer or employer paid back','A receipt that a brother or sister is also claiming']},
+ equip:{y:['Basic supporting equipment such as wheelchairs, hearing aids, artificial limbs or haemodialysis machines'],n:['Glasses and optical lenses']},
+ edu:{y:["Diploma and above in law, accounting, Islamic finance, technical, vocational, industrial, scientific or technology fields","Any Master's or PhD",'Upskilling or self-enhancement courses, up to RM2,000'],n:["Your children's course fees, which this relief doesn't cover"]},
+ lifestyle:{y:['Books, e-books, journals, magazines and newspapers','Personal phone, computer or tablet','Internet bill in your name','Skills or self-enhancement course fees'],n:['Devices used for business',"Internet bills in someone else's name",'Restricted or banned publications','AI app and software subscriptions. Proposed to count from YA2027.','Pet adoption and vet care. Proposed to count from YA2027.']},
+ sports:{y:['Sports equipment for activities under the Sports Development Act 1997','Facility rental or entrance fees','Competition registration fees','Gym membership or sports training fees'],n:['Sports clothes and shoes. Shoes are proposed from YA2027.']},
+ tour:{y:['Entrance fees to tourist attractions in Malaysia','Tickets to cultural or arts programmes'],n:['Hotels, flights and meals']},
+ ev:{y:['EV charging equipment for your own vehicle, including installation','Food waste composting machine, once every 3 years','Food waste grinder and home CCTV, once every 2 years'],n:['Equipment for business use']},
+ bf:{y:['Breast pump, ice packs, milk storage bags or bottles, cooler bag'],n:['A claim within 2 years of your last one']},
+ cc:{y:['Fees at a registered childcare centre, kindergarten or transit centre, child 12 or below'],n:['Unregistered babysitters or nannies']},
+ sspn:{y:['SSPN deposits made in 2026, minus 2026 withdrawals'],n:['Deposits from earlier years']},
+ home:{y:['Interest on the loan for your first home, sale agreement signed 2025 to 2027'],n:['Principal repayments','A home you rent out']},
+ alim:{y:['Payments to a former wife under a formal agreement or court order'],n:['Payments with no formal agreement']},
+};
+const C27={
+ lifestyle:['AI app and software subscriptions for you, your spouse or child','Pet adoption from a registered shelter, plus vet vaccination, spaying or neutering','All within the same RM2,500, no separate cap'],
+ med:['Renamed health and well-being relief, still RM10,000','Postnatal care at a confinement centre or by a qualified carer, up to RM3,000','Breastfeeding equipment moves in here, up to RM1,000, child aged 2 or under'],
+ bf:['Moves under the RM10,000 health and well-being relief from YA2027'],
+ edu:['Diploma to PhD in any field at a recognised institution, not only listed fields','TVET courses up to RM3,000, for you or your spouse','Other courses up to RM2,000, for you or your spouse','Children\'s tuition in STEM, arts, languages or religion up to RM2,000, shared with other courses'],
+ parents:['Covers all care at home, day-care or residential care, not only medical','Needs a carer\'s written declaration or the carer\'s work permit','No doctor\'s confirmation of the parent\'s condition needed'],
+ sports:['Sports shoes up to RM300, within the RM1,000'],
+ socso:['Compulsory Lindung Kendiri contributions count for transport workers and hawkers','New separate relief up to RM150 for voluntary Lindung 24 or Lindung Kendiri'],
+ tour:['Extended to YA2027'],
+ sspn:['Last year is YA2027. Budget 2027 did not extend it']
+};
+const ICON={
+ epf:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+ life:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 15.5l-3-3a2 2 0 0 1 3-2.6 2 2 0 0 1 3 2.6z"/>',
+ edumed:'<path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 12v6a2 2 0 0 0 4 0"/>',
+ prs:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+ socso:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
+ med:'<rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V5h6v2M12 10v7M8.5 13.5h7"/>',
+ parents:'<circle cx="9" cy="7" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M18 10v10M16 12h4"/>',
+ equip:'<circle cx="12" cy="4.5" r="1.8"/><path d="M12 8v6h5l2 5M12 11h5"/><path d="M9.5 11.5A5 5 0 1 0 15.5 18"/>',
+ edu:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/>',
+ lifestyle:'<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
+ sports:'<circle cx="9" cy="9" r="5"/><path d="M12.5 12.5 20 20M6 9h6M9 6v6"/>',
+ tour:'<path d="M3 21h18M5 21V10h14v11M3 10l9-6 9 6M9 21v-6h6v6"/>',
+ ev:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+ bf:'<path d="M9 2h6M10 2v3L8 8v12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V8l-2-3V2M8 12h8"/>',
+ cc:'<rect x="3" y="12" width="8" height="8" rx="1"/><rect x="13" y="12" width="8" height="8" rx="1"/><rect x="8" y="4" width="8" height="8" rx="1"/>',
+ sspn:'<path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/>',
+ home:'<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/>',
+ alim:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+};
+const icon=id=>`<span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]||ICON.socso}</svg></span>`;
+let P=null,C=[],D={edit:null,files:[]},DLx=null;
+
+/* ---------- storage: Claude account (db + assets) or this browser (IndexedDB) ---------- */
+const S={mode:'local',db:null,assets:null,uid:null};
+let idbP=null;
+function idb(){if(!idbP)idbP=new Promise((res,rej)=>{const r=indexedDB.open('tax-relief-tracker',1);r.onupgradeneeded=()=>{const d=r.result;['kv','claims','files'].forEach(n=>d.createObjectStore(n))};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});return idbP}
+async function tx(st,mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(st,mode);const q=fn(t.objectStore(st));t.oncomplete=()=>res(q?q.result:undefined);t.onerror=()=>rej(t.error)})}
+const base=()=>'data/users/'+S.uid;
+const timeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
+const store={
+ async getProfile(){if(S.mode==='cloud'){const s=await S.db.doc(base()+'/profile').get();return s.exists?{...s.data()}:null}return (await tx('kv','readonly',s=>s.get('profile')))||null},
+ async saveProfile(p){if(S.mode==='cloud')return S.db.doc(base()+'/profile').set(JSON.parse(JSON.stringify(p)));return tx('kv','readwrite',s=>s.put(p,'profile'))},
+ async listClaims(){if(S.mode==='cloud'){const q=await S.db.collection(base()+'/lists/claims').get();return q.docs.map(d=>({...d.data()}))}return (await tx('claims','readonly',s=>s.getAll()))||[]},
+ async saveClaim(c){if(S.mode==='cloud')return S.db.doc(base()+'/lists/claims/'+c.id).set(JSON.parse(JSON.stringify(c)));return tx('claims','readwrite',s=>s.put(c,c.id))},
+ async delClaim(id){if(S.mode==='cloud')return S.db.doc(base()+'/lists/claims/'+id).delete();return tx('claims','readwrite',s=>s.delete(id))},
+ async putFile(blob){if(S.mode==='cloud'&&S.assets){const r=await S.assets.upload(blob);return 'a:'+r.id}const id='l:'+Math.random().toString(36).slice(2)+Date.now().toString(36);await tx('files','readwrite',s=>s.put(blob,id));return id},
+ async getBlob(ref){if(ref.startsWith('a:')){const r=await fetch('/_blob/'+encodeURIComponent(ref.slice(2)));if(!r.ok)throw new Error('fetch');return r.blob()}return tx('files','readonly',s=>s.get(ref))},
+ async delFile(ref){try{if(ref.startsWith('a:')){if(S.assets)await S.assets.delete(ref.slice(2))}else await tx('files','readwrite',s=>s.delete(ref))}catch(e){}},
+};
+const urlCache={};
+async function fileUrl(ref){if(ref.startsWith('a:'))return '/_blob/'+encodeURIComponent(ref.slice(2));if(!urlCache[ref]){const b=await store.getBlob(ref);if(!b)return '';urlCache[ref]=URL.createObjectURL(b)}return urlCache[ref]}
+
+async function init(){
+ try{
+  const cl=window.claude;
+  if(cl&&cl.use){
+   const ap=timeout(cl.use('assets'),12000).catch(()=>null);
+   const [db,user]=await timeout(Promise.all([cl.use('db'),cl.use('user')]),12000);
+   const uid=user?await user.id():null;
+   if(db&&uid){S.db=db;S.uid=uid;S.assets=await ap;S.mode='cloud'}
+  }
+ }catch(e){}
+ try{
+  if(S.mode==='cloud'){[P,C]=await timeout(Promise.all([store.getProfile(),store.listClaims()]),12000)}
+  else{[P,C]=await Promise.all([store.getProfile(),store.listClaims()])}
+ }catch(e){
+  if(S.mode==='cloud'){S.mode='local';S.err=true;try{[P,C]=await Promise.all([store.getProfile(),store.listClaims()])}catch(e2){S.mode='none'}}
+  else S.mode='none';
+ }
+ if(P)P={...blank(),...P,kids:(P.kids||[]).map(k=>({...k}))};
+ C=(C||[]).filter(c=>c&&c.id);
+ $('#loading').classList.add('hide');
+ render();route();
+}
+
+/* ---------- calculations ---------- */
+function childRel(k){const a=+k.age;let v=0;if(k.dis)v=k.stage==='higher'?16000:8000;else if(a<18)v=2000;else if(k.stage==='preu')v=2000;else if(k.stage==='higher')v=8000;return v*(+(k.share??100))/100}
+function autos(){const p=P,a=[['Individual and dependent relatives',9000]];if(p.disSelf)a.push(['Disabled individual',7000]);if(p.marital==='married'&&p.spouseNoIncome)a.push(['Spouse',4000]);if(p.marital==='married'&&p.spouseDis)a.push(['Disabled spouse',6000]);p.kids.forEach((k,i)=>{const v=childRel(k);if(v)a.push([`Child ${i+1}, age ${k.age}`+(k.share<100?` (${k.share}%)`:''),v])});return a}
+const inYear=c=>String(c.date||'').startsWith(YEAR);
+function calc(){
+ const p=P,out={},yr=C.filter(inYear);
+ const sum=(rid,sub)=>yr.filter(c=>c.rid===rid&&(sub==null||c.sub===sub)).reduce((a,c)=>a+(+c.amt||0),0);
+ for(const r of RL){
+  if(r.when&&!r.when(p))continue;
+  const cap=capOf(r,p),subs={};let tot=0;
+  for(const c of yr.filter(c=>c.rid===r.id)){const k=c.sub||'_';subs[k]=(subs[k]||0)+(+c.amt||0)}
+  for(const k in subs){const s=(r.subs||[]).find(x=>x.id===k);tot+=s&&s.cap?Math.min(Math.max(0,subs[k]),s.cap):subs[k]}
+  out[r.id]={cap,used:Math.max(0,Math.min(cap,tot)),subs,extra:0};
+ }
+ const vol=sum('epf','vol'),mand=sum('epf')-vol,L=sum('life','ins')+sum('life','_'),vx=sum('life','volx');
+ if(p.pensionable){out.life.extra=vol+mand+vx;out.life.used=Math.max(0,Math.min(out.life.cap,L+vol+mand+vx))}
+ else{if(out.epf)out.epf.used=Math.max(0,Math.min(4000,mand+vol));const x=Math.max(0,vol-Math.max(0,4000-mand))+vx;out.life.extra=x;out.life.used=Math.max(0,Math.min(3000,L+x))}
+ return out;
+}
+
+/* ---------- render ---------- */
+const SN={epf:'EPF',life:'Life insurance & takaful',edumed:'Education & medical insurance',prs:'PRS & deferred annuity',socso:'SOCSO & EIS',med:'Medical',parents:'Parents',equip:'Disability equipment',edu:'Education',lifestyle:'Lifestyle',sports:'Sports',tour:'Domestic tourism',ev:'EV, composting & CCTV',bf:'Breastfeeding equipment',cc:'Childcare',sspn:'SSPN',home:'Home loan interest',alim:'Alimony'};
+function nums(){const A=autos(),R=calc(),aSum=A.reduce((s,x)=>s+x[1],0);let used=0,room=0;for(const r of RL)if(R[r.id]){used+=R[r.id].used;room+=Math.max(0,R[r.id].cap-R[r.id].used)}const total=aSum+used,inc=+P.income||0,ci=Math.max(0,inc-total);return {A,R,aSum,used,room,total,inc,ci,t:netTax(ci),tAuto:netTax(Math.max(0,inc-aSum))}}
+const noRcpt=c=>inYear(c)&&!NORCPT.includes(c.rid)&&!(c.files||[]).length;
+const pctOf=o=>o.cap?Math.min(100,o.used/o.cap*100):0;
+function render(){
+ const has=!!P;
+ $('#nopro').classList.toggle('hide',has);$('#main').classList.toggle('hide',!has);
+ if(!has){$('#cards').innerHTML='';return}
+ const N=nums();
+ $('#autos').innerHTML=N.A.map(([n,v])=>`<div><span>${esc(n)}</span><b>${rm(v)}</b></div>`).join('');
+ $('#hc').textContent=rm(N.total);
+ const big=$('#hbig');big.classList.remove('pay');
+ if(N.inc>0){
+  const pcb=+P.pcb||0,worth=N.t-netTax(Math.max(0,N.ci-N.room));
+  $('#hs').textContent=rm(N.tAuto-N.t);
+  if(pcb>0){const diff=pcb-N.t;$('#hl').textContent=diff>=0?'Estimated refund':'Estimated tax to pay';big.textContent=rm(Math.abs(diff));big.classList.toggle('pay',diff<0);$('#hsub').textContent=`Tax payable ${rm(N.t)} · Already paid ${rm(pcb)}`}
+  else{$('#hl').textContent='Estimated tax payable';big.textContent=rm(N.t);$('#hsub').textContent='Add the tax deducted from your salary (PCB) in Profile to see your refund.'}
+  $('#tline').textContent=`Chargeable income about ${rm(N.ci)}, top rate ${Math.round(rate(N.ci)*100)}%. ${rm(N.room)} of relief room left could save up to ${rm(worth)} more. Estimates only.`;
+ }else{$('#hl').textContent='Estimated refund';big.textContent='–';$('#hsub').textContent='Add your income and tax paid in Profile to see your refund.';$('#hs').textContent='–';$('#tline').textContent=`${rm(N.room)} of relief room left.`}
+ const miss=C.filter(c=>noRcpt(c)&&N.R[c.rid]);
+ $('#rbanner').classList.toggle('hide',!miss.length);
+ $('#rbt').textContent=`${miss.length} claim${miss.length>1?'s need':' needs'} a receipt`;
+ $('#cards').innerHTML=RL.filter(r=>N.R[r.id]).map(r=>{const o=N.R[r.id],n=C.filter(c=>c.rid===r.id).length,m=miss.some(c=>c.rid===r.id);
+  return `<a class="rowi" href="#relief-${r.id}">${icon(r.id)}<div><div class="rn">${esc(SN[r.id])}${m?'<span class="dot" title="Needs a receipt"></span>':''}</div><div class="ra">${rm2(o.used)} / ${rm(o.cap)}</div><div class="meter"><i style="width:${pctOf(o)}%"></i></div></div><span class="rr">${n?n+(n>1?' items':' item'):''}</span></a>`}).join('');
+ renderBackup(N.A,N.R);
+ if(location.hash.startsWith('#relief-'))renderDetail(location.hash.slice(8));
+}
+function renderDetail(id){
+ const el=$('#v-detail'),r=RL.find(x=>x.id===id),N=P?nums():null,o=N&&N.R[id];
+ if(!o){el.innerHTML=`<a class="back" href="#reliefs">‹ Reliefs</a><p class="hint">This relief doesn't apply to your profile.</p>`;return}
+ const left=Math.max(0,o.cap-o.used),worth=N.inc>0?N.t-netTax(Math.max(0,N.ci-left)):0,w=WC[id];
+ const list=C.filter(c=>c.rid===id).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ const subs=(r.subs||[]).filter(s=>s.cap&&o.subs[s.id]).map(s=>{const v=Math.max(0,Math.min(o.subs[s.id],s.cap));return `<div>${esc(s.n)}: ${rm2(v)} of ${rm(s.cap)}<div class="meter"><i style="width:${v/s.cap*100}%"></i></div></div>`}).join('');
+ const extra=id==='life'&&o.extra>0?`<p class="hint">Includes ${rm(o.extra)} of voluntary EPF.</p>`:id==='epf'&&!list.length?`<p class="hint">Most salaried people reach RM4,000 from the mandatory 11% alone. Log it from your EA form.</p>`:'';
+ const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
+ el.innerHTML=`<a class="back" href="#reliefs">‹ Reliefs</a>
+ <div class="card"><div class="dhead">${icon(id)}<div><h2 style="margin:0">${esc(SN[id])}</h2><p class="hint" style="margin:0">${esc(r.n)}</p></div></div>
+ <div class="damt">${rm2(o.used)} of ${rm(o.cap)}</div><div class="meter lg"><i style="width:${pctOf(o)}%"></i></div>
+ <p class="hint">${o.used>=o.cap?'Cap reached':rm2(left)+' left'+(worth>0?` · worth about ${rm(worth)} in tax`:'')}</p>
+ ${r.ic?`<p class="hint">${esc(r.ic)}</p>`:''}${extra}${subs?`<div class="subm">${subs}</div>`:''}
+ <p style="margin:14px 0 0"><button class="pri" data-act="add" data-r="${id}">Add spending</button></p></div>
+ ${w?`<details class="wc" open><summary>What counts</summary><div class="yes"><h4>✓ Allowed</h4><ul>${li(w.y)}</ul></div><div class="no"><h4>✕ Not allowed</h4><ul>${li(w.n)}</ul></div><p class="hint" style="margin:0 0 12px">Summarised from LHDN guidance.</p></details>`:''}
+ ${C27[id]?`<details class="wc"><summary>From 2027 <span class="tag">Proposed</span></summary><div class="y27"><ul>${li(C27[id])}</ul></div><p class="hint" style="margin:0 0 12px">Budget 2027 proposals. They become law only once the Finance Bill passes. Nothing here changes your 2026 totals.</p></details>`:''}
+ <div class="sec">Claimed · ${list.length}</div>
+ ${list.length?`<div class="list">${list.map(c=>{const s=(r.subs||[]).find(x=>x.id===c.sub),hasR=(c.files||[]).length>0,need=!NORCPT.includes(id);
+  return `<div class="claim" data-act="edit" data-id="${esc(c.id)}" tabindex="0">${icon(id)}<div><div class="t">${esc(c.desc||(s?s.n:'Spending'))}</div><div class="d">${esc(fmtD(c.date))}${need||hasR?` · <span class="${hasR?'ok':'warn'}">${hasR?'Receipt':'No receipt'}</span>`:''}${inYear(c)?'':' · <span class="warn">not 2026</span>'}${s&&c.desc?` · ${esc(s.n)}`:''}</div></div><span class="a">${rm2(c.amt)}</span></div>`}).join('')}</div>`:'<p class="hint">Nothing logged yet.</p>'}`;
+}
+function fmtD(d){if(!d)return '';const[y,m,da]=d.split('-');return `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]||''} ${+da}, ${y}`}
+function renderBackup(A,R){
+ $('#mode').textContent=S.mode==='cloud'?'Saved privately to your Claude account, so it follows you to any device where you open this page signed in. Receipts are stored with it.':S.mode==='local'?(S.err?"Couldn't reach your Claude account, so this session saves in this browser only. ":'')+(!window.AndroidBridge&&!window.claude?'Saved on this phone only, in this browser or home-screen app. Nothing is sent anywhere. Deleting the app, clearing Safari data or switching phones loses it, so download a backup now and then.':window.AndroidBridge?'Saved on this phone only. Uninstalling the app, clearing its data or switching phones loses it, so download a backup now and then. Backups go to your Downloads folder.':'Saved in this browser only. Clearing browser data or switching phones loses it, so download a backup now and then.'):'Storage is unavailable here, so nothing will be kept after you close the page.';
+ const rows=A.map(([n,v])=>[n,v]).concat(RL.filter(r=>R[r.id]&&R[r.id].used>0).map(r=>[r.n,R[r.id].used]));
+ $('#stab').innerHTML='<tr><th>Relief</th><th style="text-align:right">Amount</th></tr>'+rows.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="n">${rm2(v)}</td></tr>`).join('')+`<tr><th>Total</th><th style="text-align:right">${rm2(rows.reduce((s,x)=>s+x[1],0))}</th></tr>`;
+}
+
+/* ---------- profile form ---------- */
+const PF=['income','pcb','zakat','marital','spouseNoIncome','spouseDis','alimony','disSelf','female','pensionable','parents','parentDis','firstHome','homeBand'];
+function fillProfile(){const p=P||blank();for(const k of PF){const el=$('#'+k);if(el.type==='checkbox')el.checked=!!p[k];else el.value=p[k]??''}D.kids=p.kids.map(k=>({...k}));drawKids();toggles()}
+function toggles(){$('#mset').classList.toggle('hide',$('#marital').value!=='married');$('#dset').classList.toggle('hide',$('#marital').value!=='divorced');$('#hset').classList.toggle('hide',!$('#firstHome').checked)}
+function drawKids(){$('#kids').innerHTML=D.kids.length?D.kids.map((k,i)=>`<div class="kid" data-i="${i}"><div><label for="ka${i}">Age</label><input id="ka${i}" data-k="age" type="number" min="0" max="40" value="${esc(k.age)}"></div><div><label for="ks${i}">Study</label><select id="ks${i}" data-k="stage"><option value="none"${k.stage==='none'?' selected':''}>Not studying / under 18</option><option value="preu"${k.stage==='preu'?' selected':''}>Matriculation, A-Level, pre-university</option><option value="higher"${k.stage==='higher'?' selected':''}>Diploma in Malaysia, or degree and above</option></select></div><div><label for="kh${i}">Your share</label><select id="kh${i}" data-k="share">${[100,50,0].map(v=>`<option value="${v}"${+k.share===v?' selected':''}>${v}%</option>`).join('')}</select></div><div class="rm"><label class="chk" style="margin:0"><input type="checkbox" data-k="dis"${k.dis?' checked':''}> Disabled</label><button type="button" class="sm" data-act="rmkid" data-i="${i}">Remove</button></div></div>`).join(''):'<p class="hint">No children added.</p>'}
+function readKids(){document.querySelectorAll('.kid').forEach(row=>{const k=D.kids[+row.dataset.i];row.querySelectorAll('[data-k]').forEach(el=>{const f=el.dataset.k;k[f]=el.type==='checkbox'?el.checked:(f==='stage'?el.value:+el.value)})})}
+
+/* ---------- claim dialog ---------- */
+function relOpts(sel){return RL.filter(r=>!r.when||r.when(P)).map(r=>`<option value="${r.id}"${r.id===sel?' selected':''}>${esc(r.n)}</option>`).join('')}
+function subOpts(){const r=RL.find(x=>x.id===$('#crid').value);const subs=r&&r.subs||[];$('#subw').classList.toggle('hide',!subs.length);$('#csub').innerHTML=subs.map(s=>`<option value="${s.id}">${esc(s.n)}${s.cap?' (max '+rm(s.cap)+')':''}</option>`).join('');$('#chint').textContent=r&&r.ic||'';$('#camt').min=r&&r.neg?'':'0'}
+function openClaim(rid,id){
+ if(!P){go('profile');return}
+ const c=id?C.find(x=>x.id===id):null;D.edit=c;D.files=c?[...(c.files||[])]:[];D.added=[];D.removed=[];
+ $('#dlgt').textContent=c?'Edit spending':'Add spending';$('#crid').innerHTML=relOpts(c?c.rid:rid);subOpts();
+ if(c&&c.sub)$('#csub').value=c.sub;
+ $('#camt').value=c?c.amt:'';$('#cdate').value=c?c.date:today();$('#cdesc').value=c?c.desc||'':'';
+ $('#delb').classList.toggle('hide',!c);$('#delb').textContent='Delete';$('#cmsg').textContent='';drawThumbs();$('#dlg').showModal();
+}
+async function drawThumbs(){const parts=await Promise.all(D.files.map(async(ref,i)=>{let u='';try{u=await fileUrl(ref)}catch(e){}const isPdf=ref.endsWith('#pdf');return `<figure data-act="view" data-i="${i}">${isPdf||!u?'PDF':`<img src="${esc(u)}" alt="Receipt ${i+1}">`}<button type="button" data-act="rmfile" data-i="${i}">Remove</button></figure>`}));$('#thumbs').innerHTML=parts.join('')}
+async function compress(file){if(!file.type.startsWith('image/'))return file;try{const b=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(b.width,b.height));const cv=document.createElement('canvas');cv.width=Math.round(b.width*k);cv.height=Math.round(b.height*k);cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(x=>r(x||file),'image/jpeg',.75))}catch(e){return file}}
+async function addFiles(list){
+ const files=[...list];if(!files.length)return;$('#cmsg').textContent='Saving receipt…';$('#saveb').disabled=true;
+ try{for(const f of files){if(f.size>25e6){$('#cmsg').textContent='That file is over 25 MB.';continue}const b=await compress(f);let ref=await store.putFile(b);if(f.type==='application/pdf')ref+='#pdf';D.files.push(ref);D.added.push(ref)}$('#cmsg').textContent=''}
+ catch(e){$('#cmsg').textContent="Couldn't save that receipt. Try again, or try a smaller photo."}
+ $('#saveb').disabled=false;drawThumbs();
+}
+const rawRef=r=>r.replace(/#pdf$/,'');
+async function saveClaim(){
+ const amt=parseFloat($('#camt').value),r=RL.find(x=>x.id===$('#crid').value);
+ if(!isFinite(amt)||(!r.neg&&amt<=0)){$('#cmsg').textContent='Enter an amount.';return}
+ const date=$('#cdate').value;if(!date){$('#cmsg').textContent='Pick a date.';return}
+ const c={id:D.edit?D.edit.id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),rid:r.id,sub:r.subs&&r.subs.length?$('#csub').value:'',amt:Math.round(amt*100)/100,date,desc:$('#cdesc').value.trim(),files:D.files,saved:D.edit?D.edit.saved:new Date().toISOString()};
+ $('#saveb').disabled=true;
+ try{await store.saveClaim(c);for(const f of D.removed)await store.delFile(rawRef(f));const i=C.findIndex(x=>x.id===c.id);if(i>=0)C[i]=c;else C.push(c);D.added=[];$('#dlg').close();render()}
+ catch(e){$('#cmsg').textContent="Couldn't save. Check your connection and try again."}
+ $('#saveb').disabled=false;
+}
+async function deleteClaim(){
+ const b=$('#delb');if(b.textContent==='Delete'){b.textContent='Tap again to delete';return}
+ const c=D.edit;try{await store.delClaim(c.id);for(const f of (c.files||[]).concat(D.added))await store.delFile(rawRef(f));C=C.filter(x=>x.id!==c.id);D.added=[];$('#dlg').close();render()}catch(e){$('#cmsg').textContent="Couldn't delete. Try again."}
+}
+async function view(ref){$('#vbody').textContent='Loading…';$('#vdlg').showModal();try{const u=await fileUrl(rawRef(ref));if(ref.endsWith('#pdf')){$('#vbody').innerHTML=window.AndroidBridge?'<p>This receipt is a PDF. The app can\'t preview PDFs, but it\'s kept with your spending and in your backups.</p>':`<p>This receipt is a PDF.</p><p><a href="${esc(u)}" target="_blank" rel="noopener">Open the PDF</a></p>`}else $('#vbody').innerHTML=`<img src="${esc(u)}" alt="Receipt">`}catch(e){$('#vbody').textContent="Couldn't load this receipt."}}
+
+/* ---------- backup ---------- */
+const b2d=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+async function exportAll(){
+ const m=$('#bmsg');m.textContent='Packing receipts…';const files={};let miss=0;
+ for(const c of C)for(const ref of c.files||[]){try{const b=await store.getBlob(rawRef(ref));files[ref]=await b2d(b)}catch(e){miss++}}
+ const data=JSON.stringify({app:'tax-relief-tracker',v:1,ya:2026,exported:new Date().toISOString(),profile:P,claims:C,files});
+ const fname=`tax-relief-YA2026-${today()}.json`;
+ if(window.AndroidBridge){const r=String(AndroidBridge.saveFile(fname,data));m.textContent=r.startsWith('ok')?`Backup saved to Downloads as ${fname}.`+(miss?` ${miss} receipt(s) couldn't be read.`:''):"Couldn't save the backup on this phone.";return}
+ if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=fname;document.body.appendChild(a);a.click();a.remove();m.textContent='Backup downloaded.';return}
+ try{const dl=DLx||await window.claude?.use?.('downloads');if(!dl)throw{code:'unavailable'};await dl.save({filename:`tax-relief-YA2026-${today()}.json`,data:new Blob([data],{type:'application/json'})});m.textContent='Backup saved.'+(miss?` ${miss} receipt(s) couldn't be read.`:'')}
+ catch(e){m.textContent=e&&e.code==='declined'?'Download cancelled.':e&&e.code==='host_unavailable'?'This app view cannot save files. Open the page in your phone browser or on a computer to download.':"Download isn't available here. Open the page in a browser to download the backup."}
+}
+async function importAll(file){
+ const m=$('#bmsg');m.textContent='Restoring…';
+ try{const j=JSON.parse(await file.text());if(j.app!=='tax-relief-tracker'||!Array.isArray(j.claims))throw 0;
+  const map={};for(const[ref,d] of Object.entries(j.files||{})){try{const b=await (await fetch(d)).blob();let n=await store.putFile(b);if(ref.endsWith('#pdf'))n+='#pdf';map[ref]=n}catch(e){}}
+  for(const c of j.claims){if(!c||!c.id)continue;const n={...c,files:(c.files||[]).map(f=>map[f]).filter(Boolean)};await store.saveClaim(n);const i=C.findIndex(x=>x.id===n.id);if(i>=0)C[i]=n;else C.push(n)}
+  if(j.profile){P={...blank(),...j.profile};await store.saveProfile(P)}
+  render();m.textContent=`Restored ${j.claims.length} entries.`}
+ catch(e){m.textContent="That file isn't a backup from this app."}
+}
+function copySummary(){const A=autos(),R=calc();const lines=A.map(([n,v])=>`${n}: ${rm2(v)}`).concat(RL.filter(r=>R[r.id]&&R[r.id].used>0).map(r=>`${r.n}: ${rm2(R[r.id].used)}`));if(window.AndroidBridge){AndroidBridge.copy('Tax reliefs YA2026\n'+lines.join('\n'));$('#bmsg').textContent='Summary copied.';return}navigator.clipboard.writeText('Tax reliefs YA2026\n'+lines.join('\n').replace(/ /g,' ')).then(()=>$('#bmsg').textContent='Summary copied.',()=>$('#bmsg').textContent="Couldn't copy here.")}
+
+/* ---------- routing and events ---------- */
+function go(v){location.hash=v}
+function route(){
+ const h=location.hash.slice(1),v=['reliefs','profile','backup'].includes(h)?h:h.startsWith('relief-')?'detail':(P?'reliefs':'profile');
+ for(const n of ['reliefs','profile','backup','detail'])$('#v-'+n).classList.toggle('hide',n!==v);
+ document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===(v==='detail'?'reliefs':v)));
+ if(v==='profile')fillProfile();
+ if(v==='detail'){renderDetail(h.slice(7));scrollTo(0,0)}
+}
+addEventListener('hashchange',route);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+ if(a==='add')openClaim(t.dataset.r);else if(a==='edit')openClaim(null,t.dataset.id);else if(a==='goprofile'||a==='goprofile-tax')go('profile');
+ else if(a==='snap'){const m=C.find(c=>noRcpt(c)&&calc()[c.rid]);if(m){openClaim(null,m.id);$('#camf').click()}}
+ else if(a==='close'){for(const f of D.added)store.delFile(rawRef(f));D.added=[];$('#dlg').close()}
+ else if(a==='cam')$('#camf').click();else if(a==='pick')$('#pickf').click();
+ else if(a==='rmfile'){e.stopPropagation();const f=D.files.splice(+t.dataset.i,1)[0];if(D.added.includes(f)){D.added=D.added.filter(x=>x!==f);store.delFile(rawRef(f))}else D.removed.push(f);drawThumbs()}
+ else if(a==='view')view(D.files[+t.dataset.i]);else if(a==='vclose')$('#vdlg').close();else if(a==='del')deleteClaim();
+ else if(a==='addkid'){readKids();D.kids.push({age:0,stage:'none',dis:false,share:100});drawKids()}
+ else if(a==='rmkid'){readKids();D.kids.splice(+t.dataset.i,1);drawKids()}
+ else if(a==='export')exportAll();else if(a==='import')$('#impf').click();else if(a==='copy')copySummary();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-act=edit]'))openClaim(null,e.target.dataset.id)});
+$('#crid').addEventListener('change',subOpts);
+$('#camf').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+$('#pickf').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+$('#impf').addEventListener('change',e=>{if(e.target.files[0])importAll(e.target.files[0]);e.target.value=''});
+$('#cf').addEventListener('submit',e=>{e.preventDefault();saveClaim()});
+$('#dlg').addEventListener('cancel',()=>{for(const f of D.added)store.delFile(rawRef(f));D.added=[]});
+$('#marital').addEventListener('change',toggles);$('#firstHome').addEventListener('change',toggles);
+$('#pf').addEventListener('submit',async e=>{e.preventDefault();readKids();const p=blank();for(const k of PF){const el=$('#'+k);p[k]=el.type==='checkbox'?el.checked:el.value}p.kids=D.kids.map(k=>({age:+k.age||0,stage:k.stage||'none',dis:!!k.dis,share:+(k.share??100)}));
+ try{await store.saveProfile(p);P=p;render();$('#pmsg').textContent='Saved.';setTimeout(()=>{$('#pmsg').textContent='';go('reliefs')},700)}catch(err){$('#pmsg').textContent="Couldn't save. Try again."}});
+route();
+init();
+window.claude?.use?.('downloads').then(d=>{DLx=d}).catch(()=>{});
+}
+
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.().catch(()=>{});
+</script>
+</body>
+</html>
